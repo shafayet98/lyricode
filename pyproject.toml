@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lyricode"
+version = "0.2.0"
+description = "A local Spotify lyrics-as-source-code prototype for macOS"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["textual>=1,<9", "rich>=13.9,<15", "httpx>=0.27,<1"]
+
+[project.scripts]
+lyricode = "lyricode.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lyricode = ["*.applescript"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

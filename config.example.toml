@@ -1,0 +1,21 @@
+# Copy to lyricode.local.toml (ignored by Git), or pass --config /path/to/file.
+# Default outside this project: ~/Library/Application Support/lyricode/config.toml
+contact = ""
+theme = "midnight"                    # midnight, ember, phosphor
+offset = 0.0                          # seconds; positive = earlier reveal
+poll_interval = 0.5
+cache_path = "~/Library/Caches/lyricode/lyrics.sqlite3"
+offline = false
+
+[formatting]
+style = "flow"                        # flow, minimal, cascade, object, functional, hybrid
+indent_width = 4
+joiner = "."                          # '.', ' ', '::', '_'
+semicolons = true
+phrase_min_words = 5
+block_connectors = ["when", "if", "while", "unless", "until", "because"]
+phrase_starters = ["you're", "you’re", "all", "there", "where", "that", "inside", "without"]
+block_body_lines = 2                   # object / functional / hybrid block bodies
+functional_leads = ["and", "but", "so", "yeah", "oh", "hey"]
+call_verbs = ["is", "are", "was", "were", "love", "want", "need", "feel", "find", "found", "know", "believe", "leave", "bring", "keep", "hold", "seek"]
+continuation_endings = ["to see", "to believe", "to know"]
