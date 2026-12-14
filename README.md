@@ -4,41 +4,54 @@ Spotify lyrics, written as source code. A local macOS terminal app built with
 Python, Textual and Rich. Spotify controls playback; Lyricode reads its state
 through AppleScript and obtains lyrics only from LRCLIB.
 
-## Start
+## Get started on macOS
 
-Requires Python 3.11+ and Spotify desktop in `/Applications` or `~/Applications`.
-From this project folder:
-
-```sh
-./run.command
-```
-
-You can also double-click `run.command` in Finder. The launcher creates `.venv`
-and installs dependencies if needed, then opens the editor. Installation needs
-PyPI access; the running app contacts only LRCLIB. No Spotify developer account,
-Web API, LLM or backend is used.
-
-Try the offline demo, with original synthetic lyrics:
+Install Git and Python 3.11 or newer. Clone Lyricode and try the demo from Terminal.
 
 ```sh
+git clone https://github.com/shafayet98/lyricode.git
+cd lyricode
 ./run.command --demo
 ```
 
-Once dependencies are installed, the demo needs no network or Spotify. Space
-pauses/resumes it; Left/Right seek five seconds. Use Spotify to control live music.
+The first launch creates `.venv` and downloads Python dependencies from PyPI.
+After installation, the demo runs offline with original lyrics and needs no
+Spotify account or contact details. Press Space to pause or resume, Left or
+Right to seek, `s` to change syntax, and `q` to quit.
 
-Manual installation:
+### Follow a song in Spotify
+
+1. Install Spotify desktop in `/Applications` or `~/Applications`, then open it
+   and play a song.
+2. From the cloned folder, run `./run.command`. You can also double-click
+   `run.command` in Finder.
+3. If macOS prompts you, allow your terminal to access Spotify. If you previously
+   denied access, check **System Settings → Privacy & Security → Automation**.
+4. For online lyric lookups, enter a public project URL or contact email when
+   prompted. You can open the prompt again with `c`. Lyricode sends the contact
+   to LRCLIB as part of its request identification.
+
+Use Spotify to control playback. Lyricode reads the current track and types the
+matching lyrics when they are available. Press `0` to reset the timing if lyrics
+appear too early or too late after adjusting the offset.
+
+### Use cached lyrics offline
+
+```sh
+./run.command --offline
+```
+
+This mode follows Spotify and uses lyrics saved by previous online lookups.
+A fresh install starts with an empty cache. Use the demo to try the effect
+without fetching lyrics, or press `o` to switch back to online lookups.
+
+### Manual installation
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
-.venv/bin/lyricode
+.venv/bin/lyricode --demo
 ```
-
-macOS may ask to let your terminal control Spotify. Allow this to read playback.
-If denied, check **System Settings → Privacy & Security → Automation** for the
-terminal or application launching Python. Lyricode does not launch Spotify,
-change playback, or request Accessibility or microphone access.
 
 ## Keyboard
 
