@@ -96,8 +96,10 @@ receive Rich spans separately from formatting.
 Object and Functional use source words as call heads and arguments. Conditional
 phrases and ordinary verse lines can introduce up to `block_body_lines` contiguous
 lines. Punctuation and phrase starters guide the split, and blank lines keep
-groups within a stanza. Object renders braces, Functional renders arrow chains,
-and Hybrid uses both with a deeper arrow for long phrase continuations.
+groups within a stanza. Object renders braces and Functional renders arrow
+chains. Hybrid picks from those layouts and adds variants with deeper arrow
+continuations. Each lyric group keeps its layout through the closing line, and
+the playback view keeps the same random seed while the track is loaded.
 Consecutive repeated lines form groups marked with `↻` and retain their
 original timing. Configurable lead words, call verbs and continuation endings
 guide the formatting.

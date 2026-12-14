@@ -1,6 +1,7 @@
 """Pure lyrical syntax rules with a character-level map back to the lyrics."""
 
 from dataclasses import dataclass
+from random import Random
 import re
 
 
@@ -53,10 +54,15 @@ def lexical_words(text: str) -> list[str]:
     return WORD.findall(text)
 
 
-def format_lyrics(lines: list[str] | tuple[str, ...], options: FormatOptions = FormatOptions()) -> CodeDocument:
+def format_lyrics(
+    lines: list[str] | tuple[str, ...],
+    options: FormatOptions = FormatOptions(),
+    *,
+    variation_seed: int | None = None,
+) -> CodeDocument:
     """Only insert syntax and normalise whitespace; preserve original punctuation."""
     if options.style in ("object", "functional", "hybrid"):
-        return _format_expressive(lines, options)
+        return _format_expressive(lines, options, variation_seed)
     output: list[CodeChar] = []
     indent = " " * options.indent_width
     pending_block = False
@@ -145,6 +151,7 @@ _OBJECTS = {"it", "you", "me", "us", "them", "this", "that"}
 _PHRASE_STARTS = {"in", "on", "at", "with", "from", "for", "into", "under", "over", "beside", "before", "after"}
 _CLAUSE_BREAKS = (",", ":", ";", "—", "–")
 _BLOCK_LEADS = (("every", "time"), ("each", "time"), ("as", "long", "as"), ("even", "if"), ("whenever",))
+_HYBRID_LAYOUTS = ("object", "functional", "cascade", "hybrid")
 
 
 def _call_split(tokens: list[re.Match], options: FormatOptions) -> int | None:
@@ -173,12 +180,16 @@ def _phrase_split(tokens: list[re.Match], options: FormatOptions) -> int:
     return max(1, len(tokens) // 2)
 
 
-def _format_expressive(lines: list[str] | tuple[str, ...], options: FormatOptions) -> CodeDocument:
+def _format_expressive(
+    lines: list[str] | tuple[str, ...], options: FormatOptions, variation_seed: int | None,
+) -> CodeDocument:
     """Screenshot-inspired dotted calls, multi-line blocks and arrow chains."""
     output: list[CodeChar] = []
-    hybrid = options.style == "hybrid"
-    arrows = options.style in ("functional", "hybrid")
-    braces = options.style in ("object", "hybrid")
+    layout = options.style
+    rng = None
+    if layout == "hybrid":
+        rng = Random(repr(tuple(lines)) if variation_seed is None else variation_seed)
+        layout = ""
     indent = " " * options.indent_width
     remaining = 0
     continuation = False
@@ -215,6 +226,14 @@ def _format_expressive(lines: list[str] | tuple[str, ...], options: FormatOption
         if not tokens:
             continue
 
+        # Pick once per group so its body and closing syntax agree. Rebuilding
+        # with the same seed gives the playback timeline the same character map.
+        if rng is not None and not (remaining or continuation):
+            layout = rng.choice([choice for choice in _HYBRID_LAYOUTS if choice != layout])
+        arrows = layout != "object"
+        braces = layout in ("object", "hybrid")
+        cascades = layout in ("cascade", "hybrid")
+
         def syntax(text: str, anchor: int):
             output.extend(CodeChar(char, index, anchor, True) for char in text)
 
@@ -230,7 +249,7 @@ def _format_expressive(lines: list[str] | tuple[str, ...], options: FormatOption
                 original(token)
 
         def cascade(parts, extra_indent: str):
-            if not hybrid or len(parts) < options.phrase_min_words:
+            if not cascades or len(parts) < options.phrase_min_words:
                 phrase(parts)
                 return
             split = _phrase_split(parts, options)
@@ -238,11 +257,11 @@ def _format_expressive(lines: list[str] | tuple[str, ...], options: FormatOption
             syntax("\n" + extra_indent + "=> ", parts[split].start())
             phrase(parts[split:])
 
-        def call(split: int, *, comma_argument: bool = False):
+        def call(split: int, *, end: int | None = None, comma_argument: bool = False):
             phrase(tokens[:split])
             opening = " (" if tokens[split - 1].group().endswith(_CLAUSE_BREAKS) else "("
             syntax(opening, tokens[split].start())
-            arguments = tokens[split:]
+            arguments = tokens[split:end]
             if comma_argument and len(arguments) > 1 and _word(arguments[0]) in _OBJECTS:
                 original(arguments[0])
                 separator = " " if arguments[0].group().endswith(_CLAUSE_BREAKS) else ", "
@@ -250,7 +269,7 @@ def _format_expressive(lines: list[str] | tuple[str, ...], options: FormatOption
                 phrase(arguments[1:])
             else:
                 phrase(arguments)
-            syntax(")", last)
+            syntax(")", arguments[-1].end() - 1)
 
         first, last = tokens[0].start(), tokens[-1].end() - 1
         in_body = remaining > 0
@@ -294,15 +313,22 @@ def _format_expressive(lines: list[str] | tuple[str, ...], options: FormatOption
             original(tokens[0])
             syntax("(", tokens[1].start())
             original(tokens[1])
-            syntax(")\n" + indent + "=> " if hybrid else ") => ", tokens[2].start())
+            syntax(")\n" + indent + "=> " if cascades else ") => ", tokens[2].start())
             cascade(tokens[2:], indent * 2)
         else:
             split = _call_split(tokens, options) if len(tokens) >= options.phrase_min_words else None
-            if split is not None:
+            if split is not None and cascades and len(tokens) - split >= 3:
+                end = split + _phrase_split(tokens[split:], options)
+                call(split, end=end, comma_argument=arrows)
+                syntax("\n" + indent + "=> ", tokens[end].start())
+                phrase(tokens[end:])
+            elif split is not None:
                 call(split, comma_argument=arrows)
             elif len(tokens) >= min(3, options.phrase_min_words):
                 split = _phrase_split(tokens, options)
                 remaining = body_length(index, False)
+                if rng is not None and remaining > 1:
+                    remaining = rng.randint(1, remaining)
                 if arrows and not remaining:
                     phrase(tokens[:split])
                     syntax("\n" + indent + "=> ", tokens[split].start())

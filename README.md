@@ -107,8 +107,10 @@ body lines. Functional uses the same phrase breaks for arrow chains such as
 phrases like `while` or `every time` as block heads. The `↻` marker identifies
 consecutive repeated lines, each revealed at its own timestamp.
 
-Hybrid combines brace blocks with arrow-led body lines. Long phrases inside an
-arrow line can break onto a second, deeper `=>` line.
+Hybrid varies the layout across lyric groups, including repeated phrases. It
+mixes brace blocks, arrow chains and deeper `=>` continuations for long phrases.
+Loading a track picks a fresh mix. Seeking and changing themes use the same
+layout for the current track.
 
 Start directly in one of these styles:
 

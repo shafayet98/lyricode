@@ -122,15 +122,29 @@ class FormattingTests(unittest.TestCase):
         self.assertIn("Stay.near(me.tonight) ↻\n    => Stay.near.me.tonight!;", functional_code)
         self.assertIn("Every.time(the.pavement.glows)\n    => New.colors", functional_code)
 
-    def test_hybrid_blends_braces_arrows_and_deeper_phrase_breaks(self):
+    def test_hybrid_varies_the_first_group_and_keeps_each_layout_balanced(self):
         lines = ("when you stand beside the window", "I'm holding every little spark", "we're making mornings glow")
-        doc = format_lyrics(lines, FormatOptions(style="hybrid", indent_width=2))
-        self.assertEqual(doc.text, (
-            "when(you.stand.beside.the.window) {\n"
-            "  => I'm.holding\n"
-            "    => every.little.spark;\n"
-            "  => we're.making.mornings.glow;\n}"
-        ))
+        options = FormatOptions(style="hybrid", indent_width=2)
+        variants = set()
+        for seed in range(24):
+            doc = format_lyrics(lines, options, variation_seed=seed)
+            self.assertEqual(doc, format_lyrics(lines, options, variation_seed=seed))
+            self.assertEqual(doc.text.count("{"), doc.text.count("}"))
+            self.assertEqual(doc.text.count("("), doc.text.count(")"))
+            variants.add((" {" in doc.text, "\n  => " in doc.text, "\n    => " in doc.text))
+        self.assertEqual(variants, {
+            (True, False, False), (False, True, False), (False, True, True), (True, True, True),
+        })
+
+    def test_hybrid_varies_repeated_groups_without_dropping_the_lyrics(self):
+        lines = ("Stay near me tonight", "Stay near me tonight!", "") * 6
+        doc = format_lyrics(lines, FormatOptions(style="hybrid"), variation_seed=7)
+        groups = doc.text.split("\n\n")
+        self.assertEqual(len(groups), 6)
+        self.assertTrue(all("↻" in group for group in groups))
+        self.assertTrue(all(left != right for left, right in zip(groups, groups[1:])))
+        source = "".join(item.char for item in doc.mapping if not item.inserted)
+        self.assertEqual(source, "StaynearmetonightStaynearmetonight!" * 6)
 
 
 class LRCTests(unittest.TestCase):

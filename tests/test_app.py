@@ -215,8 +215,11 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             self.assertGreater(app.editor.revealed, 0)
             await pilot.press("s")
             self.assertEqual(app.settings.formatting.style, "hybrid")
-            self.assertIn(") {\n    => ", app.document.text)
-            self.assertIn("\n        => ", app.document.text)
+            hybrid = app.document
+            self.assertIn("when(", hybrid.text)
+            await pilot.press("t", "left")
+            app.reformat()
+            self.assertEqual(app.document, hybrid)
             await pilot.press("s")
             self.assertEqual(app.settings.formatting.style, "flow")
             await self.assert_healthy(app)

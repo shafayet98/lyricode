@@ -5,6 +5,7 @@ from bisect import bisect_right
 from dataclasses import replace
 from math import ceil
 from pathlib import Path
+from random import getrandbits
 import time
 
 from rich.cells import cell_len
@@ -218,6 +219,7 @@ class LyricodeApp(App):
         self.document = CodeDocument("", ())
         self.timeline = RevealTimeline(())
         self.track_key = None
+        self.variation_seed = getrandbits(64)
         self.generation = 0
         self.loading = False
         self.retry_at: float | None = None
@@ -289,6 +291,7 @@ class LyricodeApp(App):
         if key == self.track_key:
             return
         self.track_key = key
+        self.variation_seed = getrandbits(64)
         self.generation += 1
         self.retry_at = None
         self.loading = False
@@ -328,7 +331,8 @@ class LyricodeApp(App):
         self.reformat()
 
     def reformat(self):
-        self.document = format_lyrics(tuple(line.text for line in self.result.lines), self.settings.formatting)
+        lines = tuple(line.text for line in self.result.lines)
+        self.document = format_lyrics(lines, self.settings.formatting, variation_seed=self.variation_seed)
         duration = self.clock.snapshot.track.duration_seconds if self.clock.snapshot and self.clock.snapshot.track else 0
         self.timeline = build_timeline(self.document, self.result.lines, duration)
         self.editor.set_document(self.document, PALETTES[self.settings.theme])
