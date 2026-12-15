@@ -2,6 +2,7 @@
 # Default outside this project: ~/Library/Application Support/lyricode/config.toml
 contact = ""
 theme = "midnight"                    # midnight, ember, phosphor
+language = "en"                       # en (English), ko (한국어), ja (日本語)
 offset = 0.0                          # seconds; positive = earlier reveal
 poll_interval = 0.5
 cache_path = "~/Library/Caches/lyricode/lyrics.sqlite3"

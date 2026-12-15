@@ -1,8 +1,14 @@
-# lyricode
+# Lyricode
 
-Spotify lyrics, written as source code. A local macOS terminal app built with
-Python, Textual and Rich. Spotify controls playback; Lyricode reads its state
-through AppleScript and obtains lyrics only from LRCLIB.
+**Your playlist, in source code.**
+
+Watch Spotify lyrics type themselves into your macOS terminal in six syntax
+styles. Lyricode follows Spotify playback through AppleScript and fetches synced
+lyrics from LRCLIB.
+
+![Lyricode types synced lyrics, switches syntax styles, and toggles lyrics-only view in the terminal](docs/media/lyricode-demo.gif)
+
+[Try the offline demo](#get-started-on-macos) · [Compare syntax styles](#experiment-with-formatting) · [English, 한국어, 日本語](#english-한국어-日本語)
 
 ## Get started on macOS
 
@@ -117,7 +123,35 @@ out typing. Positive offset means earlier reveal. Unsynced lyrics are labelled
 and shown in full. Instrumental, missing, offline and provider-error states have
 distinct messages.
 
+## English, 한국어, 日本語
+
+The editor, keyboard help, and offline demo are available in English, Korean,
+and Japanese. Each demo includes synced lyrics in its own language.
+
+```sh
+./run.command --demo --language ko  # 한국어
+./run.command --demo --language ja  # 日本語
+```
+
+Set `language = "en"`, `"ko"`, or `"ja"` in `lyricode.local.toml` to choose the
+language for future launches, including Spotify auto-launch. Live lyrics appear
+in the language of the matching LRCLIB recording.
+
 ## Experiment with formatting
+
+All six styles below use the same excerpt and Midnight theme.
+
+| Flow | Minimal |
+| --- | --- |
+| [![Flow groups phrases in parentheses and draws connector-led blocks](docs/media/flow.png)](docs/media/flow.png) | [![Minimal joins the lyric words with dots](docs/media/minimal.png)](docs/media/minimal.png) |
+
+| Cascade | Object |
+| --- | --- |
+| [![Cascade splits lyric phrases into indented arrows](docs/media/cascade.png)](docs/media/cascade.png) | [![Object uses dotted calls and indented brace blocks](docs/media/object.png)](docs/media/object.png) |
+
+| Functional | Hybrid |
+| --- | --- |
+| [![Functional strings lyric phrases together with arrows](docs/media/functional.png)](docs/media/functional.png) | [![Hybrid mixes calls, braces and nested arrows](docs/media/hybrid.png)](docs/media/hybrid.png) |
 
 Rules insert punctuation and whitespace while preserving every non-whitespace
 source character, including order, case, punctuation and contractions. Keywords
@@ -171,8 +205,8 @@ LRCLIB asks for a project URL or email in the app's User-Agent. Set it with `c`
 if you switch to online mode. The project's `lyricode.local.toml` is excluded
 from Git and the package.
 
-See [config.example.toml](config.example.toml) for theme, offset, polling interval,
-cache path, offline mode and formatting rules. Theme/style/offset changes are
+See [config.example.toml](config.example.toml) for language, theme, offset, polling
+interval, cache path, offline mode and formatting rules. Theme/style/offset changes are
 saved locally. There is no telemetry or listening-history log.
 
 Useful launch options:

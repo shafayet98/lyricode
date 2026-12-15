@@ -11,7 +11,7 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nested/settings.toml"
             settings = Settings(
-                contact="test@example.com", theme="ember", offset=-0.2,
+                contact="test@example.com", theme="ember", offset=-0.2, language="ja",
                 window_corner="top-left", window_width=600, window_height=400,
                 formatting=FormatOptions(style="cascade"),
             )
@@ -31,6 +31,11 @@ class ConfigTests(unittest.TestCase):
     def test_example_config_is_valid(self):
         settings = load_settings(Path(__file__).parents[1] / "config.example.toml")
         self.assertEqual(settings.formatting.style, "flow")
+        self.assertEqual(settings.language, "en")
+
+    def test_unknown_language_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "language must be"):
+            Settings(language="xx").validate()
 
     def test_invalid_window_placement_is_rejected(self):
         for values in ({"window_corner": "center"}, {"window_width": 0}, {"window_height": 12.5}, {"window_width": True}):

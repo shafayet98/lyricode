@@ -11,6 +11,7 @@ import tomllib
 from urllib.parse import urlparse
 
 from .formatting import FormatOptions
+from .i18n import LANGUAGES
 
 
 THEME_NAMES = ("midnight", "ember", "phosphor")
@@ -45,6 +46,7 @@ class Settings:
     window_corner: str = "bottom-right"
     window_width: int = 720
     window_height: int = 480
+    language: str = "en"
 
     def validate(self):
         if self.contact and not valid_contact(self.contact):
@@ -61,6 +63,8 @@ class Settings:
             raise ValueError("cache_path must be a nonempty path")
         if self.window_corner not in WINDOW_CORNERS:
             raise ValueError(f"window_corner must be one of {', '.join(WINDOW_CORNERS)}")
+        if self.language not in LANGUAGES:
+            raise ValueError(f"language must be one of {', '.join(LANGUAGES)}")
         for name in ("window_width", "window_height"):
             value = getattr(self, name)
             if type(value) is not int or value < 1:

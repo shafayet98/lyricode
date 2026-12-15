@@ -10,6 +10,7 @@ import sys
 
 from .config import Settings, THEME_NAMES, default_config_path, load_settings, save_settings
 from .formatting import STYLES
+from .i18n import LANGUAGES
 from .models import PlaybackSnapshot
 from .spotify import SpotifyClient, SpotifyError
 
@@ -116,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, help="Path to a TOML preferences file")
     parser.add_argument("--contact", help="Email or project URL sent only to LRCLIB to identify the client")
     parser.add_argument("--theme", choices=THEME_NAMES)
+    parser.add_argument("--language", choices=LANGUAGES, help="Editor and demo language (English, Korean, or Japanese)")
     parser.add_argument("--style", choices=STYLES)
     parser.add_argument("--offset", type=float, metavar="SECONDS", help="Timing correction; positive reveals earlier")
     parser.add_argument("--offline", action="store_true", help="Use cached lyrics only")
@@ -130,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
             configure(args.auto_launch, path.absolute())
             return 0
         settings = load_settings(path)
-        for argument, field in (("contact", "contact"), ("theme", "theme"), ("offset", "offset"), ("interval", "poll_interval")):
+        for argument, field in (("contact", "contact"), ("theme", "theme"), ("offset", "offset"), ("interval", "poll_interval"), ("language", "language")):
             value = getattr(args, argument)
             if value is not None:
                 setattr(settings, field, value)

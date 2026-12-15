@@ -3,6 +3,7 @@
 import asyncio
 from bisect import bisect_right
 from dataclasses import replace
+from functools import partial
 from math import ceil
 from pathlib import Path
 from random import getrandbits
@@ -24,8 +25,9 @@ from textual.widgets import Button, Input, Static
 from textual.worker import Worker, WorkerState
 
 from .config import Settings, THEME_NAMES, save_settings, valid_contact
-from .demo import DEMO_LYRICS, DemoPlayback
+from .demo import DemoPlayback
 from .formatting import CodeDocument, STYLES, format_lyrics
+from .i18n import translate
 from .lyrics import LyricsCache, LyricsRepository, LyricsResult, signature
 from .models import PlaybackSnapshot
 from .spotify import SpotifyClient, SpotifyError
@@ -126,43 +128,52 @@ class CodeView(ScrollView, can_focus=True):
 class HelpScreen(ModalScreen):
     BINDINGS = [("escape", "dismiss", "Close"), ("enter", "dismiss", "Close"), ("q", "dismiss", "Close")]
 
+    def __init__(self, language: str = "en"):
+        super().__init__()
+        self.translate = partial(translate, language)
+
     def compose(self) -> ComposeResult:
+        t = self.translate
+        keys = (
+            ("t", "Cycle midnight / ember / phosphor"),
+            ("s", "Cycle flow / minimal / cascade / object / functional / hybrid"),
+            ("[ ]", "Adjust timing by − / + 0.1 seconds"),
+            ("0", "Reset timing offset"),
+            ("f", "Toggle following the typing cursor"),
+            ("h", "Toggle lyrics-only view"),
+            ("↑ ↓ PgUp PgDn", "Scroll the source"),
+            ("r", "Retry lyrics / refresh this recording"),
+            ("o", "Toggle offline cache mode"),
+            ("c", "Set LRCLIB contact email or project URL"),
+            ("q", "Quit"),
+        )
         with Vertical(id="dialog"):
-            yield Static("LYRICODE / KEYBOARD", classes="dialog-title")
+            yield Static(t("LYRICODE / KEYBOARD"), classes="dialog-title", markup=False)
             yield Static(
-                "t   Cycle midnight / ember / phosphor\n"
-                "s   Cycle flow / minimal / cascade / object / functional / hybrid\n"
-                "[ ] Adjust timing by − / + 0.1 seconds\n"
-                "0   Reset timing offset\n"
-                "f   Toggle following the typing cursor\n"
-                "h   Toggle lyrics-only view\n"
-                "↑ ↓ PgUp PgDn   Scroll the source\n"
-                "r   Retry lyrics / refresh this recording\n"
-                "o   Toggle offline cache mode\n"
-                "c   Set LRCLIB contact email or project URL\n"
-                "q   Quit\n\n"
-                "DEMO ONLY\nSpace   Pause / resume    ← →   Seek 5 seconds\n\n"
-                "Positive offset reveals earlier. Word timings are estimated\n"
-                "from LRC line timestamps. Control live playback in Spotify.\n\n"
-                "Escape or Enter to return.", markup=False,
+                "\n".join(f"{key}   {t(description)}" for key, description in keys)
+                + f"\n\n{t('DEMO ONLY')}\nSpace   {t('Pause / resume')}    ← →   {t('Seek 5 seconds')}\n\n"
+                + t("Positive offset reveals earlier. Word timings are estimated from LRC line timestamps. Control live playback in Spotify.")
+                + f"\n\n{t('Escape or Enter to return.')}", markup=False,
             )
 
 
 class ContactScreen(ModalScreen[str | None]):
     BINDINGS = [("escape", "cancel", "Cancel")]
 
-    def __init__(self, contact: str):
+    def __init__(self, contact: str, language: str = "en"):
         super().__init__()
         self.contact = contact
+        self.translate = partial(translate, language)
 
     def compose(self) -> ComposeResult:
+        t = self.translate
         with Vertical(id="dialog"):
-            yield Static("LRCLIB / CLIENT CONTACT", classes="dialog-title")
-            yield Static("Use an email or project URL. Saved locally and sent only\nto LRCLIB to identify this app. No account is needed.", markup=False)
-            yield Input(self.contact, placeholder="Email address or https://project-url", id="contact")
+            yield Static(t("LRCLIB / CLIENT CONTACT"), classes="dialog-title", markup=False)
+            yield Static(t("Use an email or project URL. Saved locally and sent only to LRCLIB to identify this app. No account is needed."), markup=False)
+            yield Input(self.contact, placeholder=t("Email address or https://project-url"), id="contact")
             yield Static("", id="contact-error", markup=False)
-            yield Button("Save contact", id="save", variant="primary")
-            yield Button("Cancel", id="cancel")
+            yield Button(t("Save contact"), id="save", variant="primary")
+            yield Button(t("Cancel"), id="cancel")
 
     def on_mount(self):
         self.query_one(Input).focus()
@@ -181,7 +192,7 @@ class ContactScreen(ModalScreen[str | None]):
     def save(self):
         value = self.query_one(Input).value.strip()
         if not valid_contact(value):
-            self.query_one("#contact-error", Static).update("Enter a valid email address or project URL.")
+            self.query_one("#contact-error", Static).update(self.translate("Enter a valid email address or project URL."))
             return
         self.dismiss(value)
 
@@ -220,8 +231,9 @@ class LyricodeApp(App):
     def __init__(self, settings: Settings, *, config_path: Path | None = None, demo: bool = False, lyrics_only: bool = False, repository: LyricsRepository | None = None, spotify: SpotifyClient | None = None):
         super().__init__()
         self.settings = settings
+        self.translate = partial(translate, settings.language)
         self.config_path = config_path
-        self.demo = DemoPlayback() if demo else None
+        self.demo = DemoPlayback(settings.language) if demo else None
         self.repository = repository
         self.spotify = spotify or SpotifyClient()
         self.clock = PlaybackClock(stale_after=max(3, settings.poll_interval * 3))
@@ -316,7 +328,7 @@ class LyricodeApp(App):
         self._last_paint = None
         if snapshot.track:
             if self.demo:
-                self.set_lyrics(DEMO_LYRICS)
+                self.set_lyrics(self.demo.lyrics)
             else:
                 self.start_lookup()
 
@@ -358,7 +370,7 @@ class LyricodeApp(App):
         for panel in self.panels:
             panel.styles.background = palette.surface
         brand = Text("●  L Y R I C O D E", style=f"bold {palette.accent}")
-        brand.append("     music, written as source", style=palette.muted)
+        brand.append("     " + self.translate("Your playlist, in source code."), style=palette.muted)
         self.labels["brand"].update(brand)
         self.editor.set_document(self.document, palette)
         self._last_paint = None
@@ -380,11 +392,12 @@ class LyricodeApp(App):
         snapshot = self.clock.snapshot
         palette = PALETTES[self.settings.theme]
         track = snapshot.track if snapshot else None
-        state = snapshot.state.value.upper().replace("_", " ") if snapshot else "WAITING"
+        t = self.translate
+        state = t(snapshot.state.value.upper().replace("_", " ") if snapshot else "WAITING")
         if self.demo:
-            state = "DEMO · " + state
+            state = f"{t('DEMO')} · {state}"
         if self.playback_error or (snapshot and self.clock.stale(now)):
-            state = "RECONNECTING"
+            state = t("RECONNECTING")
         if self.retry_at and now >= self.retry_at and not self.loading:
             self.start_lookup()
 
@@ -392,8 +405,8 @@ class LyricodeApp(App):
         if paint_key == self._last_paint:
             return
         self._last_paint = paint_key
-        song = Text(label(track.title) if track else "Waiting for the first note", style=f"bold {palette.foreground}")
-        song.append("\n" + (f"{label(track.artist)}  /  {label(track.album)}" if track else "Spotify desktop → local playback → lyrical source"), style=palette.muted)
+        song = Text(label(track.title) if track else t("Waiting for the first note"), style=f"bold {palette.foreground}")
+        song.append("\n" + (f"{label(track.artist)}  /  {label(track.album)}" if track else t("Spotify desktop → local playback → lyrical source")), style=palette.muted)
         self.labels["song"].update(song)
         tab = Text("  ● now_playing.lyric", style=palette.accent)
         tab.append(f"    {self.settings.formatting.style}   /   {self.settings.theme}", style=palette.muted)
@@ -410,28 +423,29 @@ class LyricodeApp(App):
         self.labels["status"].update(status)
 
         message = self.playback_error or ("Fetching lyrics from LRCLIB…" if self.loading else self.result.message)
+        message = " · ".join(t(part) for part in message.split(" · "))
         if self.result.status in ("synced", "unsynced") and not self.loading and not self.playback_error:
-            message += f" · {self.result.source}"
+            message += f" · {t(self.result.source)}"
         if self.settings.offline:
-            message += " · OFFLINE"
+            message += f" · {t('OFFLINE')}"
         if not self.follow:
-            message += " · free scroll"
+            message += f" · {t('free scroll')}"
         keys = Text(label(message), style=palette.muted)
         keys.append("\n")
         for key, description in (("h", "hide UI"), ("t", "theme"), ("s", "syntax"), ("[ ]", "timing"), ("0", "reset"), ("f", "follow"), ("?", "help"), ("q", "quit")):
             keys.append(key, style=f"bold {palette.accent}")
-            keys.append(f" {description}   ", style=palette.muted)
+            keys.append(f" {t(description)}   ", style=palette.muted)
         self.labels["keys"].update(keys)
         empty = self.labels["empty"]
         empty.display = not self.document.text or (intro_wait is not None and not self.lyrics_only)
         if empty.display:
             notice = label(message)
             if self.loading and not self.playback_error:
-                notice = "Fetching lyrics from LRCLIB…"
+                notice = t("Fetching lyrics from LRCLIB…")
             elif intro_wait is not None and not self.playback_error:
-                notice = f"Lyrics start in {intro_wait}s of playback."
+                notice = t("Lyrics start in {seconds}s of playback.", seconds=intro_wait)
                 if self.settings.offset:
-                    notice += f"\nPress 0 to reset the {self.settings.offset:+.1f}s timing offset."
+                    notice += "\n" + t("Press 0 to reset the {offset:+.1f}s timing offset.", offset=self.settings.offset)
             empty.update(Text(notice, style=palette.foreground, justify="center"))
 
     def persist(self):
@@ -443,7 +457,7 @@ class LyricodeApp(App):
             try:
                 await asyncio.to_thread(save_settings, self.config_path, self.settings)
             except OSError:
-                self.notify("Could not save preferences. Current settings still work.", severity="warning")
+                self.notify(self.translate("Could not save preferences. Current settings still work."), severity="warning")
 
     def action_cycle_theme(self):
         self.settings.theme = THEME_NAMES[(THEME_NAMES.index(self.settings.theme) + 1) % len(THEME_NAMES)]
@@ -495,7 +509,7 @@ class LyricodeApp(App):
         self.persist()
 
     def action_help(self):
-        self.push_screen(HelpScreen())
+        self.push_screen(HelpScreen(self.settings.language))
 
     def action_contact(self):
         def accepted(contact: str | None):
@@ -505,7 +519,7 @@ class LyricodeApp(App):
                     self.repository.contact = contact
                 self.persist()
                 self.start_lookup()
-        self.push_screen(ContactScreen(self.settings.contact), accepted)
+        self.push_screen(ContactScreen(self.settings.contact, self.settings.language), accepted)
 
     def action_demo_pause(self):
         if self.demo:

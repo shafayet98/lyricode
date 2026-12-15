@@ -75,6 +75,28 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app.settings.contact, "q@example.com")
             await self.assert_healthy(app)
 
+    async def test_korean_and_japanese_demos_localize_text_and_keep_lyrics_in_sync(self):
+        examples = (
+            ("ko", "창가에", "일시 정지", "키보드 단축키", "연락처"),
+            ("ja", "窓辺に", "一時停止中", "キーボード操作", "連絡先"),
+        )
+        for language, lyric, paused, help_title, contact_title in examples:
+            with self.subTest(language=language):
+                app = LyricodeApp(Settings(language=language), demo=True)
+                async with app.run_test() as pilot:
+                    app.demo.seek(5)
+                    app.demo.pause()
+                    app.accept_snapshot(app.demo.snapshot())
+                    app.tick()
+                    await pilot.pause()
+                    self.assertIn(lyric, app.document.text[:app.editor.revealed])
+                    self.assertIn(paused, str(app.labels["status"].content))
+                    await pilot.press("question_mark")
+                    self.assertIn(help_title, app.screen.query_one(".dialog-title").content)
+                    await pilot.press("escape", "c")
+                    self.assertIn(contact_title, app.screen.query_one(".dialog-title").content)
+                    await self.assert_healthy(app)
+
     async def test_lyrics_only_starts_hidden_and_toggles_without_restarting(self):
         app = LyricodeApp(self.settings(), demo=True, lyrics_only=True)
         async with app.run_test(size=(46, 18)) as pilot:

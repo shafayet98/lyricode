@@ -10,7 +10,10 @@ from lyricode.sync import PlaybackClock, build_timeline
 
 class FormattingTests(unittest.TestCase):
     def test_every_style_preserves_exact_source_characters_and_order(self):
-        lines = ("when you're here, I'm home", "we don't lose our way!", "", "愛してる toujours, café.", "you’re lyin' by the window")
+        lines = (
+            "when you're here, I'm home", "we don't lose our way!", "", "愛してる toujours, café.",
+            "조용한 말도 빛날 수 있어!", "心が響く、ふたりの物語。", "you’re lyin' by the window",
+        )
         for style in STYLES:
             document = format_lyrics(lines, FormatOptions(style=style))
             original = "".join(char.char for char in document.mapping if not char.inserted)
