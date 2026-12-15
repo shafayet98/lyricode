@@ -35,6 +35,41 @@ Use Spotify to control playback. Lyricode reads the current track and types the
 matching lyrics when they are available. Press `0` to reset the timing if lyrics
 appear too early or too late after adjusting the offset.
 
+### Open lyrics automatically with Spotify
+
+From the project folder, run this once:
+
+```sh
+./run.command --auto-launch enable
+```
+
+Start or resume a song in Spotify desktop. A macOS login agent opens a Terminal
+window in lyrics-only view. Press `h` to show or hide the title and controls.
+If a Lyricode window is already following Spotify, it continues to show the
+lyrics as you change songs. After quitting Lyricode, pause and resume Spotify
+to open it again.
+
+To set where the window opens, edit these top-level settings in
+`lyricode.local.toml` above `[formatting]`:
+
+```toml
+window_corner = "bottom-right"
+window_width = 720
+window_height = 480
+```
+
+The corner can be `top-left`, `top-right`, `bottom-left` or `bottom-right`.
+The width and height are in macOS points. Lyricode fits the window inside the
+usable area of your primary display. Edits apply the next time Spotify opens it.
+If you enabled auto-launch before window placement was added, run
+`./run.command --auto-launch enable` once to update the launcher.
+
+If macOS prompts you on the first launch, allow Terminal to control Spotify.
+If you move the project folder, run the enable command from its new location.
+Use `./run.command --auto-launch status` to check the agent or
+`./run.command --auto-launch disable` to turn it off. For a one-time launch in
+lyrics-only view, use `./run.command --lyrics-only`.
+
 ### Use cached lyrics offline
 
 ```sh
@@ -66,7 +101,8 @@ python3 -m venv .venv
 | `r` | Refresh this recording's lyrics; restart the demo |
 | `o` | Toggle offline cache mode |
 | `c` | Edit LRCLIB client contact |
-| `?` or `h` | Show help |
+| `h` | Hide or show the title, controls and line numbers |
+| `?` | Show help |
 | `q` or Ctrl+C | Quit and restore the terminal |
 
 Previously revealed text stays visible. Backward seeks retract later text;

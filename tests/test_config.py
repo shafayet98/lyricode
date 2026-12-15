@@ -10,7 +10,11 @@ class ConfigTests(unittest.TestCase):
     def test_roundtrip_with_unicode_rules_and_private_permissions(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nested/settings.toml"
-            settings = Settings(contact="test@example.com", theme="ember", offset=-0.2, formatting=FormatOptions(style="cascade"))
+            settings = Settings(
+                contact="test@example.com", theme="ember", offset=-0.2,
+                window_corner="top-left", window_width=600, window_height=400,
+                formatting=FormatOptions(style="cascade"),
+            )
             save_settings(path, settings)
             self.assertEqual(load_settings(path), settings)
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
@@ -27,6 +31,11 @@ class ConfigTests(unittest.TestCase):
     def test_example_config_is_valid(self):
         settings = load_settings(Path(__file__).parents[1] / "config.example.toml")
         self.assertEqual(settings.formatting.style, "flow")
+
+    def test_invalid_window_placement_is_rejected(self):
+        for values in ({"window_corner": "center"}, {"window_width": 0}, {"window_height": 12.5}, {"window_width": True}):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                Settings(**values).validate()
 
     def test_expressive_style_rules_roundtrip(self):
         with tempfile.TemporaryDirectory() as directory:

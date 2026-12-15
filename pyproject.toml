@@ -17,7 +17,7 @@ lyricode = "lyricode.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-lyricode = ["*.applescript"]
+lyricode = ["*.applescript", "spotify-watch.js"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

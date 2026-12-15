@@ -61,7 +61,7 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
     async def test_modals_keep_animation_alive_and_input_q_does_not_quit(self):
         app = LyricodeApp(self.settings(), demo=True)
         async with app.run_test() as pilot:
-            await pilot.press("h")
+            await pilot.press("question_mark")
             await pilot.pause(0.1)
             self.assertIsInstance(app.screen, HelpScreen)
             await pilot.press("escape", "c")
@@ -73,6 +73,33 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
             await pilot.press("enter")
             await pilot.pause()
             self.assertEqual(app.settings.contact, "q@example.com")
+            await self.assert_healthy(app)
+
+    async def test_lyrics_only_starts_hidden_and_toggles_without_restarting(self):
+        app = LyricodeApp(self.settings(), demo=True, lyrics_only=True)
+        async with app.run_test(size=(46, 18)) as pilot:
+            app.demo.seek(15)
+            app.demo.pause()
+            app.accept_snapshot(app.demo.snapshot())
+            await pilot.pause()
+            revealed = app.editor.revealed
+            self.assertGreater(revealed, 0)
+            self.assertTrue(all(not panel.display for panel in app.panels))
+            self.assertEqual(app.editor.gutter_width, 0)
+            full_height = app.editor.size.height
+
+            await pilot.press("h")
+            await pilot.pause()
+            self.assertTrue(all(panel.display for panel in app.panels))
+            self.assertGreater(app.editor.gutter_width, 0)
+            self.assertLess(app.editor.size.height, full_height)
+
+            await pilot.press("h")
+            await pilot.pause()
+            self.assertTrue(all(not panel.display for panel in app.panels))
+            self.assertEqual(app.editor.size.height, full_height)
+            self.assertEqual(app.editor.revealed, revealed)
+            self.assertIs(app.focused, app.editor)
             await self.assert_healthy(app)
 
     async def test_narrow_terminal_unicode_long_source_and_scroll(self):

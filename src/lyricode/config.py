@@ -14,6 +14,7 @@ from .formatting import FormatOptions
 
 
 THEME_NAMES = ("midnight", "ember", "phosphor")
+WINDOW_CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 
 
 def valid_contact(value: str) -> bool:
@@ -41,6 +42,9 @@ class Settings:
     cache_path: str = "~/Library/Caches/lyricode/lyrics.sqlite3"
     offline: bool = False
     formatting: FormatOptions = field(default_factory=FormatOptions)
+    window_corner: str = "bottom-right"
+    window_width: int = 720
+    window_height: int = 480
 
     def validate(self):
         if self.contact and not valid_contact(self.contact):
@@ -55,6 +59,12 @@ class Settings:
             raise ValueError("offline must be true or false")
         if not isinstance(self.cache_path, str) or not self.cache_path:
             raise ValueError("cache_path must be a nonempty path")
+        if self.window_corner not in WINDOW_CORNERS:
+            raise ValueError(f"window_corner must be one of {', '.join(WINDOW_CORNERS)}")
+        for name in ("window_width", "window_height"):
+            value = getattr(self, name)
+            if type(value) is not int or value < 1:
+                raise ValueError(f"{name} must be a positive whole number in macOS points")
         return self
 
 

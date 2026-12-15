@@ -46,6 +46,7 @@ class CodeView(ScrollView, can_focus=True):
     """Render only the visible rows, retaining all revealed source in the document."""
     DEFAULT_CSS = """
     CodeView { height: 1fr; padding: 1 2; scrollbar-size: 1 1; }
+    CodeView.lyrics-only { scrollbar-size: 0 0; }
     CodeView:focus { border: none; }
     """
 
@@ -60,6 +61,10 @@ class CodeView(ScrollView, can_focus=True):
         self.cursor_on = True
         self.active_row = 0
         self.number_width = 6
+
+    @property
+    def gutter_width(self) -> int:
+        return 0 if self.has_class("lyrics-only") else self.number_width
 
     def set_document(self, document: CodeDocument, palette: Palette):
         self.document, self.palette = document, palette
@@ -82,12 +87,12 @@ class CodeView(ScrollView, can_focus=True):
         row = min(len(self.starts) - 1, max(0, bisect_right(self.starts, count) - 1))
         changed = count != self.revealed or cursor_on != self.cursor_on
         self.revealed, self.cursor_on, self.active_row = count, cursor_on, row
-        width = max((cell_len(line) for line in self.source_lines[:row + 1]), default=0) + self.number_width + 2
+        width = max((cell_len(line) for line in self.source_lines[:row + 1]), default=0) + self.gutter_width + 2
         self.virtual_size = Size(max(self.size.width, width), row + 1)
         if follow:
             column = cell_len(self.source_lines[row][:max(0, count - self.starts[row])])
             self.scroll_to(
-                x=max(0, column - max(1, self.scrollable_content_region.width - self.number_width) + 2),
+                x=max(0, column - max(1, self.scrollable_content_region.width - self.gutter_width) + 2),
                 y=max(0, row - max(1, int(self.scrollable_content_region.height * 0.65))),
                 animate=False, force=True,
             )
@@ -102,16 +107,19 @@ class CodeView(ScrollView, can_focus=True):
             return Strip.blank(width, Style(bgcolor=palette.background))
         active = row == self.active_row
         style = Style(color=palette.foreground, bgcolor=palette.active if active else palette.background)
-        number = Text(f"{row + 1:>{self.number_width - 2}}  ", style=Style(color=palette.accent if active else palette.muted, bgcolor=style.bgcolor))
+        gutter_width = self.gutter_width
         visible = max(0, min(len(self.source_lines[row]), self.revealed - self.starts[row]))
         code = self.rich_lines[row][:visible]
         if active:
             code.append("▏" if self.cursor_on else " ", style=palette.accent)
         code.stylize(Style(bgcolor=style.bgcolor))
-        prefix = Strip(list(Segment.apply_style(number.render(self.app.console), number.style)))
         body = Strip(list(Segment.apply_style(code.render(self.app.console), style)))
-        content_width = max(0, width - self.number_width)
+        content_width = max(0, width - gutter_width)
         body = body.crop(int(self.scroll_x), int(self.scroll_x) + content_width).extend_cell_length(content_width, style)
+        if not gutter_width:
+            return body
+        number = Text(f"{row + 1:>{gutter_width - 2}}  ", style=Style(color=palette.accent if active else palette.muted, bgcolor=style.bgcolor))
+        prefix = Strip(list(Segment.apply_style(number.render(self.app.console), number.style)))
         return Strip.join([prefix, body]).crop(0, width).extend_cell_length(width, style)
 
 
@@ -127,6 +135,7 @@ class HelpScreen(ModalScreen):
                 "[ ] Adjust timing by − / + 0.1 seconds\n"
                 "0   Reset timing offset\n"
                 "f   Toggle following the typing cursor\n"
+                "h   Toggle lyrics-only view\n"
                 "↑ ↓ PgUp PgDn   Scroll the source\n"
                 "r   Retry lyrics / refresh this recording\n"
                 "o   Toggle offline cache mode\n"
@@ -202,12 +211,13 @@ class LyricodeApp(App):
         Binding("left_square_bracket", "offset(-0.1)", "Later"), Binding("right_square_bracket", "offset(0.1)", "Earlier"),
         Binding("0", "reset_offset", "Reset offset"), Binding("f", "follow", "Follow"),
         Binding("r", "retry", "Retry"), Binding("o", "offline", "Offline"),
-        Binding("c", "contact", "Contact"), Binding("question_mark,h", "help", "Help"),
+        Binding("c", "contact", "Contact"), Binding("question_mark", "help", "Help"),
+        Binding("h", "lyrics_only", "Lyrics only"),
         Binding("space", "demo_pause", show=False),
         Binding("left", "demo_seek(-5)", show=False), Binding("right", "demo_seek(5)", show=False),
     ]
 
-    def __init__(self, settings: Settings, *, config_path: Path | None = None, demo: bool = False, repository: LyricsRepository | None = None, spotify: SpotifyClient | None = None):
+    def __init__(self, settings: Settings, *, config_path: Path | None = None, demo: bool = False, lyrics_only: bool = False, repository: LyricsRepository | None = None, spotify: SpotifyClient | None = None):
         super().__init__()
         self.settings = settings
         self.config_path = config_path
@@ -225,6 +235,7 @@ class LyricodeApp(App):
         self.retry_at: float | None = None
         self.playback_error = ""
         self.follow = True
+        self.lyrics_only = lyrics_only
         self._last_paint = None
         self._save_lock = asyncio.Lock()
         self.worker_errors: list[BaseException] = []
@@ -248,6 +259,7 @@ class LyricodeApp(App):
         if self.repository is None and self.demo is None:
             self.repository = LyricsRepository(LyricsCache(Path(self.settings.cache_path).expanduser()), self.settings.contact, offline=self.settings.offline)
         self.apply_theme()
+        self.apply_lyrics_only()
         self.editor.focus()
         self.set_interval(1 / 30, self.tick)
         self.run_worker(self.poll_playback(), group="playback", exit_on_error=False)
@@ -406,12 +418,12 @@ class LyricodeApp(App):
             message += " · free scroll"
         keys = Text(label(message), style=palette.muted)
         keys.append("\n")
-        for key, description in (("t", "theme"), ("s", "syntax"), ("[ ]", "timing"), ("0", "reset"), ("f", "follow"), ("?", "help"), ("q", "quit")):
+        for key, description in (("h", "hide UI"), ("t", "theme"), ("s", "syntax"), ("[ ]", "timing"), ("0", "reset"), ("f", "follow"), ("?", "help"), ("q", "quit")):
             keys.append(key, style=f"bold {palette.accent}")
             keys.append(f" {description}   ", style=palette.muted)
         self.labels["keys"].update(keys)
         empty = self.labels["empty"]
-        empty.display = not self.document.text or intro_wait is not None
+        empty.display = not self.document.text or (intro_wait is not None and not self.lyrics_only)
         if empty.display:
             notice = label(message)
             if self.loading and not self.playback_error:
@@ -456,6 +468,18 @@ class LyricodeApp(App):
         self.follow = not self.follow
         if self.follow:
             self.editor.update_reveal(self.timeline.revealed(self.clock.position() + self.settings.offset), True, True)
+
+    def apply_lyrics_only(self):
+        for panel in self.panels:
+            panel.display = not self.lyrics_only
+        self.editor.set_class(self.lyrics_only, "lyrics-only")
+        self._last_paint = None
+        self.editor.refresh()
+
+    def action_lyrics_only(self):
+        self.lyrics_only = not self.lyrics_only
+        self.apply_lyrics_only()
+        self.tick()
 
     def action_retry(self):
         if self.demo:

@@ -6,6 +6,9 @@ offset = 0.0                          # seconds; positive = earlier reveal
 poll_interval = 0.5
 cache_path = "~/Library/Caches/lyricode/lyrics.sqlite3"
 offline = false
+window_corner = "bottom-right"        # top-left, top-right, bottom-left, bottom-right
+window_width = 720                    # auto-launched Terminal window, in macOS points
+window_height = 480
 
 [formatting]
 style = "flow"                        # flow, minimal, cascade, object, functional, hybrid

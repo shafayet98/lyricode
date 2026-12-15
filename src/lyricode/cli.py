@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import nullcontext
 import json
 import math
 from pathlib import Path
@@ -64,13 +65,13 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _run_app(settings: Settings, path: Path, demo: bool) -> int:
+async def _run_app(settings: Settings, path: Path, demo: bool, lyrics_only: bool) -> int:
     try:
         from .app import LyricodeApp
     except ModuleNotFoundError as exc:
         print(f"Missing dependency: {exc.name}. Run: .venv/bin/python -m pip install -e .", file=sys.stderr)
         return 2
-    app = LyricodeApp(settings, config_path=path, demo=demo)
+    app = LyricodeApp(settings, config_path=path, demo=demo, lyrics_only=lyrics_only)
     try:
         await app.run_async()
     finally:
@@ -108,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     modes.add_argument("--demo", action="store_true", help="Run the original offline demo; no Spotify or network needed")
     modes.add_argument("--preview", type=Path, metavar="FILE", help="Print a syntax preview of a local text or LRC file")
     modes.add_argument("--diagnose", action="store_true", help="Print playback snapshots instead of opening the editor")
+    modes.add_argument("--auto-launch", choices=("enable", "disable", "status"), help="Manage automatic lyrics on Spotify playback (macOS)")
     parser.add_argument("--once", action="store_true", help="Read one snapshot and exit")
     parser.add_argument("--json", action="store_true", help="Emit one JSON object per snapshot or error")
     parser.add_argument("--interval", type=_interval, metavar="SECONDS", help="Playback polling interval (default: 0.5)")
@@ -117,9 +119,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--style", choices=STYLES)
     parser.add_argument("--offset", type=float, metavar="SECONDS", help="Timing correction; positive reveals earlier")
     parser.add_argument("--offline", action="store_true", help="Use cached lyrics only")
+    parser.add_argument("--lyrics-only", action="store_true", help="Start with the header and controls hidden (press h to toggle)")
+    parser.add_argument("--spotify-popup", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         path = (args.config or default_config_path()).expanduser()
+        if args.auto_launch:
+            from .autolaunch import configure
+
+            configure(args.auto_launch, path.absolute())
+            return 0
         settings = load_settings(path)
         for argument, field in (("contact", "contact"), ("theme", "theme"), ("offset", "offset"), ("interval", "poll_interval")):
             value = getattr(args, argument)
@@ -136,7 +145,15 @@ def main(argv: list[str] | None = None) -> int:
             return asyncio.run(_run(args))
         if args.preview:
             return _preview(args.preview, settings)
-        return asyncio.run(_run_app(settings, path, args.demo))
+        lock = nullcontext()
+        if sys.platform == "darwin" and not args.demo:
+            from .autolaunch import position_window, spotify_window
+
+            lock = spotify_window()
+        with lock:
+            if args.spotify_popup and sys.platform == "darwin" and not args.demo:
+                position_window(settings)
+            return asyncio.run(_run_app(settings, path, args.demo, args.lyrics_only or args.spotify_popup))
     except (ValueError, TypeError, OSError) as exc:
         print(f"lyricode: {exc}", file=sys.stderr)
         return 2
